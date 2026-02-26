@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use alloy::{
     network::EthereumWallet, 
-    primitives::Address, 
+    primitives::{Address, U256, utils::parse_units}, 
     providers::{Provider, ProviderBuilder
     },
     signers::local::PrivateKeySigner, 
@@ -170,6 +172,19 @@ async fn main() -> Result<()> {
     tracing::info!("Decimais do token: {}", token_decimais);
     tracing::info!("Total supply do token: {}", token_total_supply);
     tracing::info!("Saldo da carteira: {}", saldo_carteira);
+
+    let valor_transferencia: U256 = parse_units("0.1", token_decimais as u8)?.into();
+
+    tracing::info!("Iniciando transferência de 0.1 unidade de USDC para {:?}...", endereco_destino);
+    let recibo =usdc_contrato.transfer(endereco_destino, valor_transferencia)
+        .send().await.expect("Falha ao enviar a transação de transferência")
+        .with_required_confirmations(3)
+        .with_timeout(Some(Duration::from_secs(60)))
+        .get_receipt().await.expect("Falha ao obter o recibo da transação");
+
+    tracing::info!("Transferência de 0.1 unidade de USDC para {:?} concluída com sucesso!\n\n", endereco_destino);
+    tracing::info!("Detalhes da transacao: {:?}", recibo);
+    tracing::info!("\n\nExemplo de conexão com contrato inteligente usando Rust e Alloy finalizado");
 
     Ok(())
 }
