@@ -175,16 +175,31 @@ async fn main() -> Result<()> {
 
     let valor_transferencia: U256 = parse_units("0.1", token_decimais as u8)?.into();
 
-    tracing::info!("Iniciando transferência de 0.1 unidade de USDC para {:?}...", endereco_destino);
-    let recibo =usdc_contrato.transfer(endereco_destino, valor_transferencia)
-        .send().await.expect("Falha ao enviar a transação de transferência")
-        .with_required_confirmations(3)
-        .with_timeout(Some(Duration::from_secs(60)))
-        .get_receipt().await.expect("Falha ao obter o recibo da transação");
+    // Area de transferência de tokens
+    // fill() popula nonce, gas, chainId etc. sem transmitir a transação
+    let transacao_request = usdc_contrato.transfer(endereco_destino, valor_transferencia)
+        .into_transaction_request();
+    let detalhes_transacao_antes_envio = provedor.fill(transacao_request).await
+        .expect("Falha ao obter os detalhes da transação antes do envio");
+    if let Some(envelope) = detalhes_transacao_antes_envio.as_envelope() {
+        tracing::info!("Hash da transação (antes do envio): {:?}", envelope.tx_hash());
+    }
+    tracing::info!("Detalhes da transação antes do envio: {:?}\n\n", detalhes_transacao_antes_envio);
+    
+    let executar_transacao_remota = false;
 
-    tracing::info!("Transferência de 0.1 unidade de USDC para {:?} concluída com sucesso!\n\n", endereco_destino);
-    tracing::info!("Detalhes da transacao: {:?}", recibo);
-    tracing::info!("\n\nExemplo de conexão com contrato inteligente usando Rust e Alloy finalizado");
-
+    if executar_transacao_remota {
+        tracing::info!("Iniciando transferência de 0.1 unidade de USDC para {:?}...", endereco_destino);
+        let recibo =usdc_contrato.transfer(endereco_destino, valor_transferencia)
+            .send().await.expect("Falha ao enviar a transação de transferência")
+            .with_required_confirmations(3)
+            .with_timeout(Some(Duration::from_secs(120)))
+            .get_receipt().await.expect("Falha ao obter o recibo da transação");
+    
+        tracing::info!("Transferência de 0.1 unidade de USDC para {:?} concluída com sucesso!\n\n", endereco_destino);
+        tracing::info!("Detalhes da transacao: {:?}\n\n", recibo);
+    }
+    
+    tracing::info!("Exemplo de conexão com contrato inteligente usando Rust e Alloy finalizado");
     Ok(())
 }
